@@ -1,103 +1,151 @@
 package com.example
 
-import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.pdf.PdfRenderer
-import android.net.Uri
 import android.os.Bundle
-import android.os.ParcelFileDescriptor
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.ui.theme.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.example.ui.CodeEditorView
+import com.example.ui.PDFPreviewView
+import com.example.ui.theme.BrandBackground
+import com.example.ui.theme.BrandGroupedSurface
+import com.example.ui.theme.BrandHairline
+import com.example.ui.theme.BrandLavender
+import com.example.ui.theme.BrandMutedText
+import com.example.ui.theme.BrandPurple
+import com.example.ui.theme.BrandSurfaceCard
+import com.example.ui.theme.BrandText
+import com.example.ui.theme.ConsoleSuccess
+import com.example.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import java.io.File
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var latexViewModel: LatexViewModel
+    private val latexViewModel: LatexViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        
-        setContent {
-            MyApplicationTheme(darkTheme = false) { // Geometric Balance theme
-                val viewModel: LatexViewModel = viewModel()
-                latexViewModel = viewModel
 
+        setContent {
+            MyApplicationTheme(darkTheme = false) {
                 val context = LocalContext.current
-                
-                // On initial composition, if a Uri was shared via intent, load it; otherwise trigger auto-compile of template
+
                 LaunchedEffect(Unit) {
-                    val intentUri = intent?.data
-                    if (intentUri != null) {
-                        viewModel.loadFromUri(context, intentUri)
-                    } else {
-                        // Load default and pre-compile
-                        viewModel.compileLatex(context)
-                    }
+                    latexViewModel.initializeOnce(context, intent?.data)
                 }
 
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    LatexAppScreen(viewModel = viewModel)
+                    LatexAppScreen(viewModel = latexViewModel)
                 }
             }
         }
@@ -107,9 +155,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         intent.data?.let { uri ->
-            if (::latexViewModel.isInitialized) {
-                latexViewModel.loadFromUri(this, uri)
-            }
+            latexViewModel.loadFromUri(this, uri)
         }
     }
 }
@@ -118,765 +164,471 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun LatexAppScreen(viewModel: LatexViewModel) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+
     val currentUri by viewModel.currentUri.collectAsState()
     val fileName by viewModel.fileName.collectAsState()
-    val latexContent by viewModel.latexContent.collectAsState()
+    val isDirty by viewModel.isDirty.collectAsState()
     val isEditing by viewModel.isEditing.collectAsState()
     val compileState by viewModel.compileState.collectAsState()
+    val compileMode by viewModel.compileMode.collectAsState()
+    val compileStage by viewModel.compileStage.collectAsState()
     val pdfFile by viewModel.pdfFile.collectAsState()
 
-    // SAF File selection launcher
+    val editorScrollState = rememberScrollState()
+    val previewListState = rememberLazyListState()
+
     val openDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let {
-            viewModel.loadFromUri(context, it)
-        }
+        uri?.let { viewModel.loadFromUri(context, it) }
     }
 
-    // SAF Save as document launcher
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/x-tex")
     ) { uri ->
         uri?.let {
-            viewModel.saveAsUri(context, it, 
+            viewModel.saveAsUri(
+                context = context,
+                destinationUri = it,
                 onSuccess = { Toast.makeText(context, "Saved successfully!", Toast.LENGTH_SHORT).show() },
                 onFailure = { err -> Toast.makeText(context, err, Toast.LENGTH_LONG).show() }
             )
         }
     }
 
-    // SAF Save compiled PDF launcher
     val exportPdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
     ) { uri ->
         uri?.let {
-            viewModel.exportPdfToUri(context, it,
+            viewModel.exportPdfToUri(
+                context = context,
+                destinationUri = it,
                 onSuccess = { Toast.makeText(context, "PDF saved successfully!", Toast.LENGTH_SHORT).show() },
                 onFailure = { err -> Toast.makeText(context, err, Toast.LENGTH_LONG).show() }
             )
         }
     }
 
-    var showSettingsDialog by remember { mutableStateOf(false) }
+    var showSettingsSheet by remember { mutableStateOf(false) }
+    var showTemplatesSheet by remember { mutableStateOf(false) }
     var isMenuExpanded by remember { mutableStateOf(false) }
+    var pendingDiscardAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    if (showSettingsDialog) {
-        val compileMode by viewModel.compileMode.collectAsState()
-        
+    fun confirmIfClean(action: () -> Unit) {
+        if (isDirty) {
+            pendingDiscardAction = action
+        } else {
+            action()
+        }
+    }
+
+    pendingDiscardAction?.let { action ->
         AlertDialog(
-            onDismissRequest = { showSettingsDialog = false },
+            onDismissRequest = { pendingDiscardAction = null },
             title = {
                 Text(
-                    "Compilation Mode",
-                    style = MaterialTheme.typography.titleLarge.copy(
+                    "Unsaved Changes",
+                    style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         color = BrandText
                     )
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        "Configure how LaTeX source is compiled into PDFs.",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = BrandMutedText)
-                    )
-                    
-                    // Mode Options
-                    listOf(
-                        Triple(CompileMode.AUTO, "Auto (Hybrid)", "Try remote online compiler first, fallback seamlessly to local Tectonic compiler."),
-                        Triple(CompileMode.ONLINE, "Online", "Always compile remotely via high-fidelity Tectonic engine (requires Internet)."),
-                        Triple(CompileMode.OFFLINE, "Offline", "Always compile on-device locally using the Tectonic Offline Engine. Zero bandwidth.")
-                    ).forEach { (mode, name, desc) ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = compileMode == mode,
-                                    onClick = { viewModel.setCompileMode(mode) }
-                                )
-                                .padding(vertical = 8.dp)
-                        ) {
-                            RadioButton(
-                                selected = compileMode == mode,
-                                onClick = { viewModel.setCompileMode(mode) },
-                                colors = RadioButtonDefaults.colors(selectedColor = BrandPurple)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(
-                                    text = name,
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = BrandText
-                                    )
-                                )
-                                Text(
-                                    text = desc,
-                                    style = MaterialTheme.typography.bodySmall.copy(color = BrandMutedText)
-                                )
-                            }
-                        }
-                    }
-                }
+                Text(
+                    "You have unsaved edits in $fileName. Discard them and continue?",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = BrandMutedText)
+                )
             },
             confirmButton = {
                 Button(
-                    onClick = { showSettingsDialog = false },
+                    onClick = {
+                        pendingDiscardAction = null
+                        action()
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = BrandPurple)
                 ) {
-                    Text("Done")
+                    Text("Discard")
                 }
             },
-            containerColor = Color.White
+            dismissButton = {
+                TextButton(onClick = { pendingDiscardAction = null }) {
+                    Text("Keep Editing", color = BrandPurple)
+                }
+            },
+            containerColor = BrandSurfaceCard
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = BrandBackground,
-                    titleContentColor = BrandText
-                ),
-                title = {
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            LatexLogo()
-                        }
-                        Text(
-                            text = fileName,
-                            style = MaterialTheme.typography.bodySmall.copy(color = BrandMutedText),
-                            maxLines = 1
-                        )
-                    }
-                },
-                actions = {
-                    // Compile Button
-                    IconButton(
-                        onClick = {
-                            viewModel.compileLatex(context)
-                            // Auto transition to preview to see compilation status
-                            viewModel.setEditing(false)
-                        },
-                        colors = IconButtonDefaults.iconButtonColors(
-                            containerColor = BrandLavender
-                        ),
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = "Compile LaTeX", tint = BrandDarkPurple)
-                    }
+    if (showSettingsSheet) {
+        CompileModeSheet(
+            currentMode = compileMode,
+            onSelectMode = { mode ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                viewModel.setCompileMode(mode)
+            },
+            onDismiss = { showSettingsSheet = false }
+        )
+    }
 
-                    // More Options Dropdown Menu Button
-                    Box {
-                        IconButton(onClick = { isMenuExpanded = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "More Options", tint = BrandMutedText)
-                        }
-                        DropdownMenu(
-                            expanded = isMenuExpanded,
-                            onDismissRequest = { isMenuExpanded = false },
-                            modifier = Modifier.background(Color.White)
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("New Document") },
-                                leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, tint = BrandPurple) },
-                                onClick = {
-                                    isMenuExpanded = false
-                                    viewModel.createNewDocument()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Open File") },
-                                leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null, tint = BrandPurple) },
-                                onClick = {
-                                    isMenuExpanded = false
-                                    openDocumentLauncher.launch(arrayOf("text/*", "application/octet-stream"))
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Save") },
-                                leadingIcon = { Icon(Icons.Default.Save, contentDescription = null, tint = BrandPurple) },
-                                onClick = {
-                                    isMenuExpanded = false
-                                    if (currentUri != null) {
-                                        viewModel.saveEdits(context,
-                                            onSuccess = { Toast.makeText(context, "Changes saved!", Toast.LENGTH_SHORT).show() },
-                                            onFailure = { err -> Toast.makeText(context, err, Toast.LENGTH_LONG).show() }
-                                        )
-                                    } else {
-                                        createDocumentLauncher.launch("document.tex")
-                                    }
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Save As...") },
-                                leadingIcon = { Icon(Icons.Default.DriveFileMove, contentDescription = null, tint = BrandPurple) },
-                                onClick = {
-                                    isMenuExpanded = false
-                                    createDocumentLauncher.launch(fileName)
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Save PDF As...") },
-                                leadingIcon = { Icon(Icons.Default.Save, contentDescription = "Save PDF", tint = BrandPurple) },
-                                onClick = {
-                                    isMenuExpanded = false
-                                    val pdfFileVal = viewModel.pdfFile.value
-                                    if (pdfFileVal != null && pdfFileVal.exists()) {
-                                        val initialName = if (fileName.contains(".")) {
-                                            fileName.substringBeforeLast(".") + ".pdf"
-                                        } else {
-                                            "$fileName.pdf"
-                                        }
-                                        exportPdfLauncher.launch(initialName)
-                                    } else {
-                                        Toast.makeText(context, "Please compile the document first to generate a PDF.", Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Settings") },
-                                leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null, tint = BrandPurple) },
-                                onClick = {
-                                    isMenuExpanded = false
-                                    showSettingsDialog = true
-                                }
-                            )
-                        }
-                    }
-                }
-            )
-        },
-        floatingActionButton = {
-            if (isEditing) {
-                FloatingActionButton(
-                    onClick = {
-                        // Compile and toggle view
+    if (showTemplatesSheet) {
+        TemplatePickerSheet(
+            templates = LatexViewModel.BUILT_IN_TEMPLATES,
+            onSelectTemplate = { template ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                showTemplatesSheet = false
+                viewModel.applyTemplate(context, template, autoCompile = true)
+            },
+            onDismiss = { showTemplatesSheet = false }
+        )
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isSplitPane = maxWidth >= 840.dp
+
+        LaunchedEffect(isSplitPane) {
+            if (isSplitPane) {
+                viewModel.latexContent
+                    .drop(1)
+                    .collectLatest {
+                        delay(900L)
                         viewModel.compileLatex(context)
-                        viewModel.setEditing(false)
-                    },
-                    containerColor = BrandLavender,
-                    contentColor = BrandDarkPurple,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Visibility,
-                        contentDescription = "Preview PDF"
-                    )
-                }
-            } else {
-                FloatingActionButton(
-                    onClick = {
-                        viewModel.setEditing(true)
-                    },
-                    containerColor = BrandLavender,
-                    contentColor = BrandDarkPurple,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit Source"
-                    )
-                }
-            }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(BrandBackground)
-        ) {
-            if (isEditing) {
-                CodeEditorView(
-                    content = latexContent,
-                    onContentChange = { viewModel.updateContent(it) }
-                )
-            } else {
-                val compileLog by viewModel.compileLog.collectAsState()
-                PDFPreviewView(
-                    compileState = compileState,
-                    pdfFile = pdfFile,
-                    compileLog = compileLog,
-                    onRetryCompile = { viewModel.compileLatex(context) },
-                    onSwitchToEdit = { viewModel.setEditing(true) },
-                    onExportPdf = {
-                        val pdfFileVal = viewModel.pdfFile.value
-                        if (pdfFileVal != null && pdfFileVal.exists()) {
-                            val initialName = if (fileName.contains(".")) {
-                                fileName.substringBeforeLast(".") + ".pdf"
-                            } else {
-                                "$fileName.pdf"
-                            }
-                            exportPdfLauncher.launch(initialName)
-                        } else {
-                            Toast.makeText(context, "Please compile the document first to generate a PDF.", Toast.LENGTH_SHORT).show()
-                        }
                     }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun CodeEditorView(
-    content: String,
-    onContentChange: (String) -> Unit
-) {
-    var textFieldValue by remember { 
-        mutableStateOf(
-            androidx.compose.ui.text.input.TextFieldValue(
-                text = content, 
-                selection = androidx.compose.ui.text.TextRange(content.length)
-            ) 
-        ) 
-    }
-    
-    LaunchedEffect(content) {
-        if (content != textFieldValue.text) {
-            textFieldValue = textFieldValue.copy(text = content)
-        }
-    }
-
-    val lineCount = remember(textFieldValue.text) { 
-        textFieldValue.text.count { it == '\n' } + 1
-    }
-    
-    val lineScrollState = rememberScrollState()
-    val editorScrollState = rememberScrollState()
-
-    // Sync scroll of line numbers column and editor text box
-    LaunchedEffect(editorScrollState.value) {
-        lineScrollState.scrollTo(editorScrollState.value)
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF0F172A)) // Editor background Slate 900
-    ) {
-        // Line Numbers Column
-        Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(44.dp)
-                .background(Color(0xFF020617)) // Darker gutter Slate 950
-                .verticalScroll(lineScrollState)
-                .padding(vertical = 12.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.End
-        ) {
-            for (i in 1..lineCount) {
-                Text(
-                    text = "$i",
-                    style = TextStyle(
-                        color = Color(0xFF475569), // Muted blue grey
-                        fontSize = 13.sp,
-                        fontFamily = FontFamily.Monospace,
-                        textAlign = TextAlign.End
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(20.dp)
-                        .padding(end = 4.dp)
-                )
             }
         }
 
-        // Divider
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(1.dp)
-                .background(Color(0xFF334155))
-        )
-
-        // Custom Syntax Highlighted Monospace Field
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .weight(1f)
-                .verticalScroll(editorScrollState)
-                .padding(vertical = 12.dp, horizontal = 8.dp)
-        ) {
-            BasicTextField(
-                value = textFieldValue,
-                onValueChange = { 
-                    textFieldValue = it
-                    onContentChange(it.text)
-                },
-                textStyle = TextStyle(
-                    color = Color(0xFFF8FAFC), // Off-white Slate 50
-                    fontSize = 13.sp,
-                    fontFamily = FontFamily.Monospace,
-                    lineHeight = 20.sp
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                visualTransformation = LatexSyntaxTransformation(
-                    commandColor = Color(0xFF818CF8), // Indigo 400
-                    bracketColor = Color(0xFFF59E0B), // Amber 500
-                    commentColor = Color(0xFF64748B), // Slate 500
-                    mathColor = Color(0xFF34D399) // Emerald 400
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight()
-            )
-        }
-    }
-}
-
-@Composable
-fun PDFPreviewView(
-    compileState: CompileState,
-    pdfFile: File?,
-    compileLog: String,
-    onRetryCompile: () -> Unit,
-    onSwitchToEdit: () -> Unit,
-    onExportPdf: () -> Unit
-) {
-    val context = LocalContext.current
-    val listState = rememberLazyListState()
-    var pageCount by remember(pdfFile, compileState) { mutableStateOf(0) }
-    var isLogExpanded by remember { mutableStateOf(false) }
-    var logHeight by remember { mutableStateOf(140.dp) }
-
-    // Count total pages when compilation is successful
-    LaunchedEffect(pdfFile, compileState) {
-        if (compileState is CompileState.Success && pdfFile != null && pdfFile.exists()) {
-            withContext(Dispatchers.IO) {
-                try {
-                    ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                        PdfRenderer(pfd).use { renderer ->
-                            pageCount = renderer.pageCount
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.e("PDFPreviewView", "Error counting PDF pages", e)
-                }
-            }
-        } else {
-            pageCount = 0
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF0D1117))
-    ) {
-        // Document Card Container - Takes full height
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            // Document Contents
-            when (compileState) {
-                is CompileState.Idle -> {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(24.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Build,
-                            contentDescription = null,
-                            tint = BrandMutedText,
-                            modifier = Modifier.size(56.dp)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "Ready to Compile",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = BrandText
-                            )
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Tap the Compile button at the top to render.",
-                            style = MaterialTheme.typography.bodyMedium.copy(color = BrandMutedText),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-
-                is CompileState.Compiling -> {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(24.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            color = BrandPurple,
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(44.dp)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "Compiling LaTeX Source...",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                color = BrandText,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Invoking remote compiler engine & rendering PDF",
-                            style = MaterialTheme.typography.bodySmall.copy(color = BrandMutedText),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-
-                is CompileState.Success -> {
-                    if (pdfFile != null && pdfFile.exists() && pageCount > 0) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            LazyColumn(
-                                state = listState,
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(0.dp)
-                            ) {
-                                items(pageCount) { index ->
-                                    Box(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        PdfPageItem(
-                                            pdfFile = pdfFile,
-                                            pageIndex = index,
-                                            modifier = Modifier.fillMaxWidth()
+        Scaffold(
+            containerColor = BrandBackground,
+            topBar = {
+                Column(modifier = Modifier.background(BrandBackground)) {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = BrandBackground,
+                            titleContentColor = BrandText
+                        ),
+                        title = {
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                LatexLogo()
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        text = fileName,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            color = BrandMutedText,
+                                            fontWeight = FontWeight.Medium
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (isDirty) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFFF59E0B))
                                         )
-                                    }
-                                    if (index < pageCount - 1) {
-                                        Spacer(modifier = Modifier.height(12.dp))
                                     }
                                 }
                             }
-
-                            // High-fidelity Floating Page Count Badge in upper right corner matching the Geometric Balance mockup!
-                            val firstVisibleIndex = remember { derivedStateOf { listState.firstVisibleItemIndex } }
-                            Box(
+                        },
+                        actions = {
+                            // Apple-style compact engine pill
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = BrandGroupedSurface,
+                                border = BorderStroke(0.75.dp, BrandHairline),
                                 modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(12.dp)
-                                    .background(Color(0xFFFEF7FF), RoundedCornerShape(8.dp))
-                                    .border(1.dp, Color(0xFFD0BCFF), RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        showSettingsSheet = true
+                                    }
                             ) {
-                                Text(
-                                    text = "PAGE ${firstVisibleIndex.value + 1}/$pageCount",
-                                    style = TextStyle(
-                                        color = Color(0xFF6750A4),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                when (compileState) {
+                                                    is CompileState.Success -> ConsoleSuccess
+                                                    is CompileState.Compiling -> Color(0xFFF59E0B)
+                                                    is CompileState.Error -> Color(0xFFEF4444)
+                                                    is CompileState.Idle -> BrandMutedText
+                                                }
+                                            )
                                     )
-                                )
+                                    Text(
+                                        text = compileMode.name,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = BrandText,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 10.sp
+                                        )
+                                    )
+                                }
                             }
-                        }
-                    } else {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(24.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Warning,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(56.dp)
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = "PDF Not Generated",
-                                style = MaterialTheme.typography.titleMedium.copy(color = BrandText)
-                            )
-                        }
-                    }
-                }
 
-                is CompileState.Error -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ErrorOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(56.dp)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "LaTeX Compile Failed",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = BrandText
-                            )
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "See the error details in the log console below.",
-                            style = MaterialTheme.typography.bodySmall.copy(color = BrandMutedText),
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-                        ) {
-                            Button(
-                                onClick = onSwitchToEdit,
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = BrandPurple)
+                            Spacer(modifier = Modifier.width(6.dp))
+
+                            // Tactile M3 Run Pill
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = BrandPurple,
+                                shadowElevation = 1.dp,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        keyboardController?.hide()
+                                        viewModel.compileLatex(context, force = true)
+                                        if (!isSplitPane) {
+                                            viewModel.setEditing(false)
+                                        }
+                                    }
                             ) {
-                                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Edit Code", fontSize = 13.sp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                ) {
+                                    if (compileState is CompileState.Compiling) {
+                                        CircularProgressIndicator(
+                                            color = Color.White,
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.PlayArrow,
+                                            contentDescription = "Compile LaTeX",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "Run",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            color = Color.White,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    )
+                                }
                             }
-                            OutlinedButton(
-                                onClick = onRetryCompile,
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPurple),
-                                border = BorderStroke(1.dp, BrandPurple)
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Retry", fontSize = 13.sp)
+
+                            Box {
+                                IconButton(onClick = { isMenuExpanded = true }) {
+                                    Icon(
+                                        imageVector = Icons.Default.MoreVert,
+                                        contentDescription = "More Options",
+                                        tint = BrandMutedText
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = isMenuExpanded,
+                                    onDismissRequest = { isMenuExpanded = false },
+                                    shape = RoundedCornerShape(16.dp),
+                                    containerColor = BrandSurfaceCard
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("New Document") },
+                                        leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, tint = BrandPurple) },
+                                        onClick = {
+                                            isMenuExpanded = false
+                                            confirmIfClean { viewModel.createNewDocument() }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Templates") },
+                                        leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = BrandPurple) },
+                                        onClick = {
+                                            isMenuExpanded = false
+                                            confirmIfClean { showTemplatesSheet = true }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Open File") },
+                                        leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null, tint = BrandPurple) },
+                                        onClick = {
+                                            isMenuExpanded = false
+                                            confirmIfClean {
+                                                openDocumentLauncher.launch(arrayOf("text/*", "application/octet-stream"))
+                                            }
+                                        }
+                                    )
+                                    HorizontalDivider(
+                                        thickness = 0.5.dp,
+                                        color = BrandHairline,
+                                        modifier = Modifier.padding(vertical = 4.dp)
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Save") },
+                                        leadingIcon = { Icon(Icons.Default.Save, contentDescription = null, tint = BrandPurple) },
+                                        onClick = {
+                                            isMenuExpanded = false
+                                            if (currentUri != null) {
+                                                viewModel.saveEdits(
+                                                    context = context,
+                                                    onSuccess = { Toast.makeText(context, "Changes saved!", Toast.LENGTH_SHORT).show() },
+                                                    onFailure = { err -> Toast.makeText(context, err, Toast.LENGTH_LONG).show() }
+                                                )
+                                            } else {
+                                                createDocumentLauncher.launch(fileName)
+                                            }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Save As...") },
+                                        leadingIcon = {
+                                            Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null, tint = BrandPurple)
+                                        },
+                                        onClick = {
+                                            isMenuExpanded = false
+                                            createDocumentLauncher.launch(fileName)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Export PDF...") },
+                                        leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = BrandPurple) },
+                                        onClick = {
+                                            isMenuExpanded = false
+                                            val pdfFileVal = viewModel.pdfFile.value
+                                            if (pdfFileVal != null && pdfFileVal.exists()) {
+                                                val initialName = if (fileName.contains(".")) {
+                                                    fileName.substringBeforeLast(".") + ".pdf"
+                                                } else {
+                                                    "$fileName.pdf"
+                                                }
+                                                exportPdfLauncher.launch(initialName)
+                                            } else {
+                                                Toast.makeText(
+                                                    context,
+                                                    "Please compile the document first to generate a PDF.",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        }
+                                    )
+                                    HorizontalDivider(
+                                        thickness = 0.5.dp,
+                                        color = BrandHairline,
+                                        modifier = Modifier.padding(vertical = 4.dp)
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Compiler Settings") },
+                                        leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null, tint = BrandPurple) },
+                                        onClick = {
+                                            isMenuExpanded = false
+                                            showSettingsSheet = true
+                                        }
+                                    )
+                                }
                             }
                         }
-                    }
-                }
-            }
-        }
+                    )
 
-        // Floating Compile Log (Pill-shaped AI chat bot style)
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                .then(if (isLogExpanded) Modifier.fillMaxWidth().height(logHeight) else Modifier.wrapContentWidth().height(40.dp))
-                .clip(if (isLogExpanded) RoundedCornerShape(16.dp) else RoundedCornerShape(20.dp))
-                .background(ConsoleBackground)
-                .clickable { isLogExpanded = !isLogExpanded }
-                .then(if (isLogExpanded) Modifier.padding(horizontal = 12.dp, vertical = 6.dp) else Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        ) {
-            val indicatorColor = when (compileState) {
-                is CompileState.Idle -> Color.Gray
-                is CompileState.Compiling -> Color(0xFFFFB74D) // Warm Orange
-                is CompileState.Success -> ConsoleSuccess
-                is CompileState.Error -> ConsoleError
-            }
-
-            if (isLogExpanded) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    // Drag Handle
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(24.dp)
-                            .pointerInput(Unit) {
-                                detectVerticalDragGestures { change, dragAmount ->
-                                    change.consume()
-                                    // dragAmount is positive when dragging DOWN -> smaller height
-                                    // dragAmount is negative when dragging UP -> larger height
-                                    logHeight = (logHeight - dragAmount.toDp()).coerceIn(100.dp, 600.dp)
+                    // Apple-style Segmented Mode Bar (Code | Preview) on compact screens
+                    if (!isSplitPane) {
+                        SegmentedModeBar(
+                            isEditing = isEditing,
+                            onSelectEditing = { targetEditing ->
+                                if (targetEditing != isEditing) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    if (!targetEditing) {
+                                        keyboardController?.hide()
+                                        viewModel.compileLatex(context, force = false)
+                                    }
+                                    viewModel.setEditing(targetEditing)
                                 }
                             },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
                             modifier = Modifier
-                                .width(40.dp)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(Color.Gray.copy(alpha = 0.5f))
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 10.dp)
                         )
                     }
 
-                    // Header row with animated/pulsing indicator and chevron toggle
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(indicatorColor)
-                        )
-                        
-                        Spacer(modifier = Modifier.width(6.dp))
-                        
-                        Text(
-                            text = "COMPILE LOG",
-                            style = TextStyle(
-                                color = Color(0xFFE6E1E5),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
-                            ),
-                            modifier = Modifier.weight(1f)
-                        )
+                    HorizontalDivider(thickness = 0.5.dp, color = BrandHairline)
 
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Collapse Log",
-                            tint = Color(0xFFE6E1E5),
-                            modifier = Modifier.size(18.dp)
+                    AnimatedVisibility(
+                        visible = compileState is CompileState.Compiling,
+                        enter = fadeIn(tween(150)) + expandVertically(),
+                        exit = fadeOut(tween(150)) + shrinkVertically()
+                    ) {
+                        LinearProgressIndicator(
+                            color = BrandPurple,
+                            trackColor = BrandLavender,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.5.dp)
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                    
-                    // Scrollable Monospace Logs inside a SelectionContainer
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState())
-                            .clickable(enabled = false) { } // prevent clicks on log text from toggling expand state
-                    ) {
-                        SelectionContainer {
-                            val textStyle = TextStyle(
-                                color = when (compileState) {
-                                    is CompileState.Error -> ConsoleError
-                                    is CompileState.Success -> ConsoleSuccess
-                                    else -> ConsoleText
-                                },
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                lineHeight = 16.sp
+                }
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+                    .background(BrandBackground)
+            ) {
+                if (isSplitPane) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) {
+                            EditorPane(viewModel = viewModel, editorScrollState = editorScrollState)
+                        }
+                        VerticalDivider(
+                            thickness = 1.dp,
+                            color = Color(0xFF1E293B),
+                            modifier = Modifier.fillMaxHeight()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) {
+                            PreviewPane(
+                                viewModel = viewModel,
+                                compileState = compileState,
+                                compileStage = compileStage,
+                                pdfFile = pdfFile,
+                                previewListState = previewListState,
+                                onRetryCompile = { viewModel.compileLatex(context, force = true) },
+                                onSwitchToEdit = { }
                             )
-                            Text(text = compileLog, style = textStyle)
                         }
                     }
-                }
-            } else {
-                // Collapsed Pill view (AI chat bot style)
-                Box(
-                    modifier = Modifier.fillMaxHeight(), 
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Code,
-                        contentDescription = "Open Compile Log",
-                        tint = Color(0xFFE6E1E5),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    // Status indicator dot as a badge in top right
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = 6.dp, y = (-4).dp)
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(indicatorColor)
-                            .border(1.dp, ConsoleBackground, CircleShape)
+                } else {
+                    CompactEditorPreviewContainer(
+                        isEditing = isEditing,
+                        editorContent = {
+                            EditorPane(viewModel = viewModel, editorScrollState = editorScrollState)
+                        },
+                        previewContent = {
+                            PreviewPane(
+                                viewModel = viewModel,
+                                compileState = compileState,
+                                compileStage = compileStage,
+                                pdfFile = pdfFile,
+                                previewListState = previewListState,
+                                onRetryCompile = { viewModel.compileLatex(context, force = true) },
+                                onSwitchToEdit = { viewModel.setEditing(true) }
+                            )
+                        },
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
             }
@@ -885,125 +637,375 @@ fun PDFPreviewView(
 }
 
 @Composable
-fun PdfPageItem(
-    pdfFile: File,
-    pageIndex: Int,
+private fun CompactEditorPreviewContainer(
+    isEditing: Boolean,
+    editorContent: @Composable () -> Unit,
+    previewContent: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var bitmap by remember(pdfFile, pageIndex) { mutableStateOf<Bitmap?>(null) }
-    var renderError by remember(pdfFile, pageIndex) { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+    val slideDistancePx = with(density) { 24.dp.toPx() }
 
-    LaunchedEffect(pdfFile, pageIndex) {
-        withContext(Dispatchers.IO) {
-            var pfd: ParcelFileDescriptor? = null
-            var renderer: PdfRenderer? = null
-            try {
-                pfd = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY)
-                renderer = PdfRenderer(pfd)
-                if (pageIndex < renderer.pageCount) {
-                    val page = renderer.openPage(pageIndex)
-                    try {
-                        // Sharp resolution multiplier
-                        val scale = 2.0f
-                        val destWidth = (page.width * scale).toInt()
-                        val destHeight = (page.height * scale).toInt()
-                        
-                        val bmp = Bitmap.createBitmap(destWidth, destHeight, Bitmap.Config.ARGB_8888)
-                        bmp.eraseColor(android.graphics.Color.WHITE)
-                        
-                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        bitmap = bmp
-                    } finally {
-                        page.close()
-                    }
-                }
-            } catch (e: Exception) {
-                Log.e("PdfPageItem", "Failed to render page $pageIndex", e)
-                renderError = true
-            } finally {
-                renderer?.close()
-                pfd?.close()
-            }
+    LaunchedEffect(isEditing) {
+        if (!isEditing) {
+            focusManager.clearFocus()
         }
     }
 
-    Box(
-        modifier = modifier
-            .background(Color(0xFF0D1117))
-            .aspectRatio(bitmap?.let { it.width.toFloat() / it.height } ?: 0.707f), // default is A4 aspect ratio
-        contentAlignment = Alignment.Center
-    ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap!!.asImageBitmap(),
-                contentDescription = "Page ${pageIndex + 1}",
-                modifier = Modifier.fillMaxSize()
-            )
-        } else if (renderError) {
-            Text("Error rendering page ${pageIndex + 1}", color = MaterialTheme.colorScheme.error)
-        } else {
-            CircularProgressIndicator(color = BrandPurple)
-        }
+    val editorProgress by animateFloatAsState(
+        targetValue = if (isEditing) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "EditorPreviewProgress"
+    )
+
+    Box(modifier = modifier.clipToBounds()) {
+        PaneLayer(
+            isActive = !isEditing,
+            alphaProvider = { 1f - editorProgress },
+            translationXProvider = { editorProgress * slideDistancePx },
+            zIndex = if (!isEditing) 1f else 0f,
+            content = previewContent
+        )
+        PaneLayer(
+            isActive = isEditing,
+            alphaProvider = { editorProgress },
+            translationXProvider = { -(1f - editorProgress) * slideDistancePx },
+            zIndex = if (isEditing) 1f else 0f,
+            content = editorContent
+        )
     }
 }
 
-// Help with highlighting selection container (requires material foundation selection)
 @Composable
-fun SelectionContainer(content: @Composable () -> Unit) {
-    androidx.compose.foundation.text.selection.SelectionContainer {
+private fun PaneLayer(
+    isActive: Boolean,
+    alphaProvider: () -> Float,
+    translationXProvider: () -> Float,
+    zIndex: Float,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(zIndex)
+            .graphicsLayer {
+                alpha = alphaProvider()
+                translationX = translationXProvider()
+            }
+            .focusProperties { canFocus = isActive }
+            .then(
+                if (!isActive) {
+                    Modifier
+                        .clearAndSetSemantics {}
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    event.changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                } else {
+                    Modifier
+                }
+            )
+    ) {
         content()
     }
 }
 
-class LatexSyntaxTransformation(
-    private val commandColor: Color,
-    private val bracketColor: Color,
-    private val commentColor: Color,
-    private val mathColor: Color
-) : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        // Fast path: Initialize with full text instantly
-        val builder = AnnotatedString.Builder(text)
-        val rawText = text.text
-        
-        // Pre-create styles to avoid allocation in loop
-        val commandStyle = SpanStyle(color = commandColor)
-        val bracketStyle = SpanStyle(color = bracketColor, fontWeight = FontWeight.Bold)
-        val commentStyle = SpanStyle(color = commentColor)
-        val mathStyle = SpanStyle(color = mathColor)
-        
-        var i = 0
-        while (i < rawText.length) {
-            val char = rawText[i]
-            
-            if (char == '%') {
-                // Comment line: % to end of line
-                val lineEnd = rawText.indexOf('\n', i)
-                val end = if (lineEnd != -1) lineEnd else rawText.length
-                builder.addStyle(commentStyle, i, end)
-                i = end
-            } else if (char == '\\') {
-                // Command macro
-                val start = i
-                i++
-                while (i < rawText.length && rawText[i].isLetter()) {
-                    i++
+@Composable
+private fun SegmentedModeBar(
+    isEditing: Boolean,
+    onSelectEditing: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(
+        modifier = modifier
+            .height(38.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(BrandGroupedSurface)
+            .padding(3.dp)
+    ) {
+        val segmentWidth = maxWidth / 2
+        val segmentWidthPx = with(LocalDensity.current) { segmentWidth.toPx() }
+        val thumbFraction by animateFloatAsState(
+            targetValue = if (isEditing) 0f else 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium
+            ),
+            label = "SegmentedThumbFraction"
+        )
+
+        Surface(
+            shape = RoundedCornerShape(9.dp),
+            color = BrandSurfaceCard,
+            shadowElevation = 2.dp,
+            modifier = Modifier
+                .graphicsLayer { translationX = thumbFraction * segmentWidthPx }
+                .width(segmentWidth)
+                .fillMaxHeight()
+        ) {}
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            SegmentedTab(
+                label = "Code",
+                icon = Icons.Default.Code,
+                selected = isEditing,
+                onClick = { onSelectEditing(true) },
+                modifier = Modifier.weight(1f)
+            )
+            SegmentedTab(
+                label = "Preview",
+                icon = Icons.Default.Visibility,
+                selected = !isEditing,
+                onClick = { onSelectEditing(false) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SegmentedTab(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) BrandPurple else BrandMutedText,
+        animationSpec = tween(160),
+        label = "SegmentedTabColor"
+    )
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(15.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(
+                color = contentColor,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                fontSize = 13.sp
+            )
+        )
+    }
+}
+
+@Composable
+private fun EditorPane(
+    viewModel: LatexViewModel,
+    editorScrollState: ScrollState
+) {
+    val editorValue by viewModel.editorTextFieldValue.collectAsState()
+    val canUndo by viewModel.canUndo.collectAsState()
+    val canRedo by viewModel.canRedo.collectAsState()
+    val onValueChange = remember(viewModel) { { value: androidx.compose.ui.text.input.TextFieldValue -> viewModel.onEditorValueChange(value) } }
+    val onUndo = remember(viewModel) { { viewModel.performUndo() } }
+    val onRedo = remember(viewModel) { { viewModel.performRedo() } }
+    CodeEditorView(
+        textFieldValue = editorValue,
+        canUndo = canUndo,
+        canRedo = canRedo,
+        editorScrollState = editorScrollState,
+        onValueChange = onValueChange,
+        onUndo = onUndo,
+        onRedo = onRedo
+    )
+}
+
+@Composable
+private fun PreviewPane(
+    viewModel: LatexViewModel,
+    compileState: CompileState,
+    compileStage: String,
+    pdfFile: File?,
+    previewListState: LazyListState,
+    onRetryCompile: () -> Unit,
+    onSwitchToEdit: () -> Unit
+) {
+    val compileLog by viewModel.compileLog.collectAsState()
+    PDFPreviewView(
+        compileState = compileState,
+        compileStage = compileStage,
+        pdfFile = pdfFile,
+        compileLog = compileLog,
+        listState = previewListState,
+        onRetryCompile = onRetryCompile,
+        onSwitchToEdit = onSwitchToEdit
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CompileModeSheet(
+    currentMode: CompileMode,
+    onSelectMode: (CompileMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = BrandBackground,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .navigationBarsPadding()
+                .padding(bottom = 20.dp)
+        ) {
+            Text(
+                text = "Compiler Engine",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = BrandText
+                )
+            )
+            Text(
+                text = "Choose how LaTeX documents are compiled to PDF.",
+                style = MaterialTheme.typography.bodyMedium.copy(color = BrandMutedText)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+
+            listOf(
+                Triple(CompileMode.AUTO, "Auto (Hybrid)", "Races fast cloud compilers first and falls back to local Tectonic offline."),
+                Triple(CompileMode.ONLINE, "Online", "Always compile via remote TeX Live / latexonline servers."),
+                Triple(CompileMode.OFFLINE, "Offline", "Compile locally on-device using Tectonic with cached packages.")
+            ).forEach { (mode, name, desc) ->
+                val selected = currentMode == mode
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = BrandSurfaceCard,
+                    border = BorderStroke(
+                        width = if (selected) 1.5.dp else 0.75.dp,
+                        color = if (selected) BrandPurple else BrandHairline
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            onSelectMode(mode)
+                            onDismiss()
+                        }
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(14.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = BrandText
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = desc,
+                                style = MaterialTheme.typography.bodySmall.copy(color = BrandMutedText)
+                            )
+                        }
+                        if (selected) {
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = "Selected",
+                                tint = BrandPurple,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
                 }
-                builder.addStyle(commandStyle, start, i)
-            } else if (char == '{' || char == '}' || char == '[' || char == ']') {
-                // Formatting Brackets
-                builder.addStyle(bracketStyle, i, i + 1)
-                i++
-            } else if (char == '$') {
-                // Math sign
-                builder.addStyle(mathStyle, i, i + 1)
-                i++
-            } else {
-                i++
             }
         }
-        
-        return TransformedText(builder.toAnnotatedString(), OffsetMapping.Identity)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TemplatePickerSheet(
+    templates: List<LatexTemplate>,
+    onSelectTemplate: (LatexTemplate) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = BrandBackground,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .navigationBarsPadding()
+                .padding(bottom = 20.dp)
+        ) {
+            Text(
+                text = "Starter Templates",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = BrandText
+                )
+            )
+            Text(
+                text = "Start with a clean, ready-to-compile LaTeX layout.",
+                style = MaterialTheme.typography.bodyMedium.copy(color = BrandMutedText)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+
+            templates.forEach { template ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = BrandSurfaceCard,
+                    border = BorderStroke(0.75.dp, BrandHairline),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onSelectTemplate(template) }
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = template.title,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                color = BrandText
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = template.subtitle,
+                            style = MaterialTheme.typography.bodySmall.copy(color = BrandMutedText)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
